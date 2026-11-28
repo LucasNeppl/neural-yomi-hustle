@@ -2,6 +2,7 @@ venv/
 __pycache__/
 *.png
 *.jpg
+!images/*.jpg
 *.npy
 *.csv
 *.pt

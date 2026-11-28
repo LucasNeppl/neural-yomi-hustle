@@ -21,7 +21,57 @@ class PlayerController:
         self.leftPlayerState = [1]
         self.rightPlayerState = [1]
 
+        self.leftAttackOptions = []
+        self.leftAttackButtonsPos = []
+        self.rightAttackOptions = []
+        self.rightAttackButtonsPos = []
+
+        self.lockInLeft = [-1, -1]
+        self.lockInRight = [-1, -1]
 
 
-    def getHealth(self, gFrame): #returns [leftHealth, rightHealth]
-        return self.vision.getHealth(gFrame, self.leftPlayerState[0], self.rightPlayerState[0])
+
+    def findButtons(self): # Assigns attack options, Posistions and Lockin[x, y]
+        grayFrame = self.capture.getGray()
+        self.leftAttackOptions, self.leftAttackButtonsPos, self.lockInLeft = self.vision.findButtons("left", grayFrame)
+        self.rightAttackOptions, self.rightAttackButtonsPos, self.lockInRight = self.vision.findButtons("right", grayFrame)
+
+
+
+    def findPlayersState(self): #Updates players state
+        # exPlayerState = [
+            #     .89 #playerHealth
+            # ]
+        lx, ly = self.leftAttackButtonsPos[len(self.leftAttackButtonsPos)-1] #Grab coordinates from array
+        rx, ry = self.rightAttackButtonsPos[len(self.rightAttackButtonsPos)-1] #Grab coordinates from array
+        pyautogui.click(self.leftAttackButtonsPos[len(self.leftAttackButtonsPos)-1]) #Click at coordinates
+        pyautogui.click(self.rightAttackButtonsPos[len(self.rightAttackButtonsPos)-1]) #Click at coordinates
+        time.sleep(.025)#Very short pause
+
+        self.leftPlayerState[0], self.rightPlayerState[0] = self.vision.getHealth(self.capture.getGray, self.leftPlayerState[0], self.rightPlayerState[0])
+
+
+
+    def gatherAttackScores(self): #Iterates through attack Returns attackScore
+        attackScore = []
+        for i in range(len(self.leftAttackButtonsPos)):
+            if keyboard.is_pressed('q'): #Break loop if q pressed
+                break
+            lx, ly = self.leftAttackButtonsPos[i] #Grab coordinates from array
+            pyautogui.click(lx, ly) #Click at coordinates
+            for j in range(len(self.rightAttackButtonsPos)):
+                if keyboard.is_pressed('q'): #Break loop if q pressed
+                    break
+                rx, ry = self.rightAttackButtonsPos[j] #Grab coordinates from array
+                print(f"Attack Button {i + 1}, {j + 1}: Left X={lx}, Y={ly}; Right X={rx}, Y={ry}")# for Testing
+                pyautogui.click(rx, ry)
+                
+                time.sleep(.2) #normally set to .125 temporarily set higher for testing to ensure rendered frames
+
+                attackScore.append(self.vision.getScoreOfAttack(self.leftPlayerState, self.rightPlayerState))
+                # 1/8 second delay so this renders 8 attacks per second. This get almost all attacks rendered (>=97.5%) (but i think it's possible for some to be too slow still)
+                # when adding screenshot grabbing could make run faster on some attacks and guarantee all attacks render but either way when you have max or close to max it is slow like 1:30 to 2 minutes
+                # could try to improve game performance to get maybe 10 per second but again this is kinda minor 
+                # but those chnages and other could add up so idk but im really running into the fabled n^2 boogy man
+
+        return np.array(attackScore)

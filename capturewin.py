@@ -14,17 +14,24 @@ class WindowCapture:
         self.sct = MSS()
         
 
+
     def getGray(self): #Format raw_frame[y][x][0]
         return cv2.cvtColor(self.getRaw(), cv2.COLOR_BGR2GRAY)
 
+
+
     def getRaw(self): #Format raw_frame[y][x][0]
         return np.array(self.sct.grab(self.window))    
+
+
     
-    def getScale(self):
+    def getScale(self): #returns x, y
         return self.scale_x, self.scale_y
+
+
     
-    def getWindow(self):
-            return self.window
+    def getWindow(self): #returns window
+        return self.window
 
     
     
