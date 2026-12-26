@@ -53,7 +53,92 @@ def testing_screenshot():
 
 
 
+def test_ghost_filter():# ran in a Insanely fast 17.1 seconds just 100x slower than improved so stick to improved.(also this probably suggests method found is actually pretty good)
+    #Use filter and have hsv range and do this for normal and both potential overlay's to get 1/0 mask then bitwise or the matrixs to get final matrix which just needs to be processed to find actual pos and center (:
+    target_Window = {"top": 0, "left": 0, "width": 1920, "height": 1080}
+    capture = WindowCapture(target_Window)
+    vision = ComputerVision(target_Window, capture)
+
+    time.sleep(2) #Pause to switch to correct Screen
+    
+    while keyboard.is_pressed('q') == False: #run until q is pressed
+        img = np.array(capture.getRaw())
+
+        chopped_img = img[:, :, :3]# removes alpha
+        y_img, x_img, RGB = np.shape(chopped_img)
+        masked_img = np.zeros(shape=(y_img, x_img))
+        start = time.time()
+        #(A==B).all()
+        for x in range(0, x_img):
+            for y in range(0, y_img):
+                img = chopped_img[y][x]
+                if (img == [5, 154, 6]).all() or (img == [154, 101, 6]).all() or (img == [0, 142, 106]).all() or (img == [106, 149, 0]).all() or (img == [105, 90, 106]).all() or (img == [255, 96, 0]).all():
+                    masked_img[y][x] = 1
+        end = time.time()
+        print(f'Elapsed: {end - start:.2f} seconds')
+        cv2.imshow('final masked', masked_img)
+
+
+
+        # # if = 
+        # condlist = [img == [5, 154, 6, 255], img == [154, 101, 6, 255], img == [0, 142, 106, 255], img == [106, 149, 0, 255], img == [105, 90, 106, 255], img == [255, 96, 0, 255]]
+        # #choice list has to match size condlist
+        # choicelist = [1, 1, 1, 1, 1, 1]
+        # #could be faster method but this seems decent enough
+        # final_img = np.select(condlist, choicelist, 0) # so like basically i could have written this as a for x for y if = then 1 else 0. but this is probably faster and it's done 
+        
+
+        while keyboard.is_pressed('0') == False: #run until q is pressed
+            time.sleep(.1)
+        cv2.destroyAllWindows()
+        time.sleep(.5)
+
+def improved_ghost_filter():#if given full screen takes .16 seconds so crop image given
+    #Use filter and have hsv range and do this for normal and both potential overlay's to get 1/0 mask then bitwise or the matrixs to get final matrix which just needs to be processed to find actual pos and center (:
+    target_Window = {"top": 0, "left": 0, "width": 1920, "height": 1080}
+    capture = WindowCapture(target_Window)
+    vision = ComputerVision(target_Window, capture)
+
+    time.sleep(2) #Pause to switch to correct Screen
+    
+    img = np.array(capture.getRaw())
+
+    #Best way I could find to do this takes .16 seconds but
+    wGhost = [6, 154, 5, 255] 
+    lGhost = [6, 101, 154, 255] 
+    bWGhost = [106, 142, 0, 255] 
+    rWGhost = [0, 149, 106, 255] 
+    bLGhost = [106, 90, 105, 255] 
+    rLGhost = [0, 96, 255, 255]
+    result = np.all(img == wGhost, axis=-1) | np.all(img == lGhost, axis=-1) | np.all(img == bWGhost, axis=-1) | np.all(img == rWGhost, axis=-1) | np.all(img == bLGhost, axis=-1) | np.all(img == rLGhost, axis=-1)
+    sum_lor = np.sum(result.astype(np.int32))
+    print(f"sum_lor {sum_lor}")
+
+
+
+    # y_img, x_img, RGBA = np.shape(img)
+    # masked_img = np.zeros(shape=(y_img, x_img, RGBA))
+    # for x in range(0, x_img):
+    #     for y in range(0, y_img):
+    #         if result[y][x]:
+    #             masked_img[y][x] = [255, 255, 255, 255]
+    # print(img[575][1075])            
+    # cv2.imshow('final masked', masked_img)
+    # cv2.waitKey()
+    # cv2.destroyAllWindows()
+    
+    # cv2.imshow('m', img)
+    # cv2.waitKey()
+    # cv2.destroyAllWindows()
+    
+    time.sleep(5)
+
+
+
 if __name__ == "__main__":
     
-    running_loop()
+    # running_loop()
     # testing_screenshot()
+    # test_ghost_filter()
+    improved_ghost_filter()
+
