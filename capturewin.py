@@ -18,7 +18,9 @@ class WindowCapture:
     def getGray(self): #Format raw_frame[y][x][0]
         return cv2.cvtColor(self.getRaw(), cv2.COLOR_BGR2GRAY)
 
-
+    def getRawAndGray(self):
+        rawImg = self.getRaw()
+        return rawImg, cv2.cvtColor(rawImg, cv2.COLOR_BGR2GRAY)
 
     def getRaw(self): #Format raw_frame[y][x][0]
         return np.array(self.sct.grab(self.window))    

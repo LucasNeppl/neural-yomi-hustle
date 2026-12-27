@@ -23,13 +23,23 @@ def running_loop():
     time.sleep(4) #Pause to switch to correct Screen
 
     while keyboard.is_pressed('q') == False: #run until q is pressed
-        
-        #main attack loop
-        control.findButtons
-        control.findPlayersState
-        scoreArray = control.gatherAttackScores
+        try:
+            #main attack loop
+            control.findButtons()
+            control.findPlayersState()
+            print(control.leftPlayerState)
+            print(control.rightPlayerState)
+            # scoreArray = control.gatherAttackScores
+        except Exception as e:
+            print(e)
+            image = capture.getRaw()
+            # cv2.imshow('Image: ', image)
+            # cv2.waitKey()
+            # cv2.destroyAllWindows()
 
-        time.sleep(4) 
+
+        while keyboard.is_pressed('1') == False:
+            time.sleep(.1)
 
 
 
@@ -101,16 +111,22 @@ def improved_ghost_filter():#if given full screen takes .16 seconds so crop imag
 
     time.sleep(2) #Pause to switch to correct Screen
     
-    img = np.array(capture.getRaw())
+    uncroppedImg = capture.getRaw()
+    img = uncroppedImg[200:-200, 10:-10]
 
-    #Best way I could find to do this takes .16 seconds but
+
+    #Best way I could find to do this takes .11-.12 seconds 
     wGhost = [6, 154, 5, 255] 
     lGhost = [6, 101, 154, 255] 
     bWGhost = [106, 142, 0, 255] 
     rWGhost = [0, 149, 106, 255] 
     bLGhost = [106, 90, 105, 255] 
     rLGhost = [0, 96, 255, 255]
+    start = time.time()
     result = np.all(img == wGhost, axis=-1) | np.all(img == lGhost, axis=-1) | np.all(img == bWGhost, axis=-1) | np.all(img == rWGhost, axis=-1) | np.all(img == bLGhost, axis=-1) | np.all(img == rLGhost, axis=-1)
+    end = time.time()
+    print(f'Elapsed: {end - start:.2f} seconds')
+
     sum_lor = np.sum(result.astype(np.int32))
     print(f"sum_lor {sum_lor}")
 
@@ -133,12 +149,25 @@ def improved_ghost_filter():#if given full screen takes .16 seconds so crop imag
     
     time.sleep(5)
 
+def minMaxXY(a): #Given Bool Array a returns minX, maxX, minY, maxY
+    # a = [[0, 3], [2, 4], [1, 5]]
+    # a = [[False, False, False, False], [False, False, True, False], [False, True, True, False]]
+    minXAxis, maxXAxis = np.minmax(a, 0)
+    minYAxis, maxYAxis = np.minmax(a, 1)
+    try:
+        minX, maxX = np.nonzero(maxXAxis)[0][[0, -1]] # returns array of indexes,   [0] turning them into just indexes then [0,-1] returning first and last
+        minY, maxY = np.nonzero(maxYAxis)[0][[0, -1]] # returns array of indexes,   [0] turning them into just indexes then [0,-1] returning first and last
+    except:
+        raise Exception("minmax found 0 True values")
+    print("Max0", maxXAxis)
+    print("Max1", maxYAxis)
+    return minX, maxX, minY, maxY
 
 
 if __name__ == "__main__":
     
-    # running_loop()
+    running_loop()
     # testing_screenshot()
     # test_ghost_filter()
-    improved_ghost_filter()
+    # improved_ghost_filter()
 

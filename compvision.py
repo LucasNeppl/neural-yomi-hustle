@@ -15,9 +15,10 @@ class ComputerVision:
         self.window = target_Window
         self.scale_x = target_Window["width"] / 1920 #For example if window is 960x540 then scale_x = 0.5 and scale_y = 0.5
         self.scale_y = target_Window["height"] / 1080
-        self.btnpadding = 24 * self.scale_x # how many pixels away from corner to click 24 is middle for default 48x48 buttons also important as pixel differences can add up but only to a small amount
+        self.btnPadding = 24 * self.scale_x # how many pixels away from corner to click 24 is middle for default 48x48 buttons also important as pixel differences can add up but only to a small amount
         self.distBtwnBtns = 51 * self.scale_x # how many pixels between buttons
-
+        self.leftDefaultPos = [0, 0]
+        self.rightDefaultPos = [0, 0]
 
 
     def findButtons(self, side, gray_frame): #returns np.array(attackOptions), np.array(attackButtonsPos), [x, y] with x,y being Lockin pos
@@ -37,8 +38,8 @@ class ComputerVision:
         m = 0
         for i in range(5):# 5 groups
             for j in range(9): # 9 buttons in each group
-                x = math.ceil(currentgroupx + (j % 3) * self.distBtwnBtns + self.padding) # Modulus gives 0 1 2 0 1 ...
-                y = math.ceil(start_y + (j // 3) * self.distBtwnBtns + self.padding) #floor division gives 0 0 0 1 1 1 2 ...
+                x = math.ceil(currentgroupx + (j % 3) * self.distBtwnBtns + self.btnPadding) # Modulus gives 0 1 2 0 1 ...
+                y = math.ceil(start_y + (j // 3) * self.distBtwnBtns + self.btnPadding) #floor division gives 0 0 0 1 1 1 2 ...
                 if gray_frame[y][x] != 12: # if not background color then it is a button
                     attackButtonsPos.append([x,y]) # save the button position
                     m += 1
@@ -50,8 +51,8 @@ class ComputerVision:
             currentgroupx += nextGroupXDist #move to the next group of buttons
 
         #finally add hold button option
-        x = math.ceil(currentgroupx + self.padding)
-        y = math.ceil(start_y + self.padding)
+        x = math.ceil(currentgroupx + self.btnPadding)
+        y = math.ceil(start_y + self.btnPadding)
         attackButtonsPos.append([x,y])
         attackOptions.append(1)
 
@@ -87,7 +88,7 @@ class ComputerVision:
 
 
 
-    def getScoreOfAttack(self, leftPlayerState, rightPlayerState):#In Progress returns attackData as array[8] 
+    def getScoreOfAttack(self, leftPlayerState, rightPlayerState):#returns attackData as array[8] 
         # #any missing set to zero (common for *_damage or *_hit since ussually only one character will land attack)
         # moveDataFormat = [ #format follows top to bottom left to right when looking at screenshot
         #     0, #0 left_damage (as in damage left player took)
@@ -102,7 +103,7 @@ class ComputerVision:
         
         attackData = np.zeros[8] #Array of move data
 
-        gray_frame = self.capture.getGray()
+        raw_frame, gray_frame = self.capture.getRawAndGray()
 
         #damage is found by looking at healthbar 
         healthState = self.getHealth()
@@ -118,10 +119,29 @@ class ComputerVision:
         attackData[4] = self.getTextOneWindow(cropped_g_frame) # left hit
         cropped_g_frame = gray_frame[300:321, 1197:1250]
         attackData[5] = self.getTextOneWindow(cropped_g_frame) # right hit
-
-        #
+        
+        attackData[6], attackData[7] = self.getGhostPos(raw_frame[200:-200, 10:-10], [200, 10])
 
         return attackData
+
+
+
+    def getGhostPos(self, rawFrame, buffer): #Given rawFrame returns X_dif, Y_dif
+        mask = self.ghostFilter(rawFrame)
+        try:
+            minX, maxX, minY, maxY = self.minMaxXY(mask, buffer)
+            X_dif = (maxX-minX) - 110
+            Y_dif = (maxY-minY) - 120
+        except Exception as e:
+            X_dif = abs(self.rightDefaultPos[0] - self.leftDefaultPos[0])
+            Y_dif = abs(self.rightDefaultPos[1] - self.leftDefaultPos[1])
+        
+        if Y_dif < 25: # for small Y difs assume zero
+            Y_dif = 0 
+        if X_dif < 35: #This is true when only 1 prediction ghost found aka other is offscreen
+            X_dif = 1000
+
+        return X_dif, Y_dif
 
 
 
@@ -153,7 +173,43 @@ class ComputerVision:
 
 
 
-    def getPos(): #In Progress
-        #masked image should be all black or white pixels
-        kernel = np.ones((5,5),np.uint8)
-        opening = cv2.morphologyEx(masked_img, cv2.MORPH_OPEN, kernel)
+    def ghostFilter(self, img): # Given img returns boolean array
+        wGhost = [6, 154, 5, 255] 
+        lGhost = [6, 101, 154, 255] 
+        bWGhost = [106, 142, 0, 255] 
+        rWGhost = [0, 149, 106, 255] 
+        bLGhost = [106, 90, 105, 255] 
+        rLGhost = [0, 96, 255, 255]
+        result = np.all(img == wGhost, axis=-1) | np.all(img == lGhost, axis=-1) | np.all(img == bWGhost, axis=-1) | np.all(img == rWGhost, axis=-1) | np.all(img == bLGhost, axis=-1) | np.all(img == rLGhost, axis=-1)
+        return result
+
+
+    
+    def minMaxXY(self, a, buffer): #Given Bool Array a returns minX, maxX, minY, maxY
+        minXAxis, maxXAxis = np.minmax(a, 0)
+        minYAxis, maxYAxis = np.minmax(a, 1)
+        minX, maxX = np.nonzero(maxXAxis)[0][[0, -1]] # returns array of indexes,   [0] turning them into just indexes then [0,-1] returning first and last
+        minY, maxY = np.nonzero(maxYAxis)[0][[0, -1]] # returns array of indexes,   [0] turning them into just indexes then [0,-1] returning first and last
+        return minX.item() + buffer[1], maxX.item() + buffer[1], minY.item() + buffer[0], maxY.item() + buffer[0]
+
+
+
+    def getCurrentPos(self, raw_frame, buffer): #Given raw_frame returns minXB, minYB, minXR, minYR
+        
+        leftBlueCenter = [105, 0, 254, 255]
+        rightRedCenter = [255, 0, 104, 255]
+        leftBlueMask = np.all(raw_frame == leftBlueCenter, axis=-1)
+        rightRedMask = np.all(raw_frame == rightRedCenter, axis=-1)
+        minXB, maxXB, minYB, maxYB = self.minMaxXY(leftBlueMask, buffer)
+        minXR, maxXR, minYR, maxYR = self.minMaxXY(rightRedMask, buffer)
+        minXB += 6 
+        minYB += 6
+        minXR += 6 
+        minYR += 6 
+        self.leftDefaultPos[0] = minXB
+        self.leftDefaultPos[1] = minYB
+        self.rightDefaultPos[0] = minXR
+        self.rightDefaultPos[1] = minYR
+        return minXB, minYB, minXR, minYR
+
+
