@@ -17,8 +17,8 @@ class ComputerVision:
         self.scale_y = target_Window["height"] / 1080
         self.btnPadding = 24 * self.scale_x # how many pixels away from corner to click 24 is middle for default 48x48 buttons also important as pixel differences can add up but only to a small amount
         self.distBtwnBtns = 51 * self.scale_x # how many pixels between buttons
-        self.leftDefaultPos = [0, 0]
-        self.rightDefaultPos = [0, 0]
+        self.leftDefaultPos = [925, 565]
+        self.rightDefaultPos = [1000, 565]
 
 
     def findButtons(self, side, gray_frame): #returns np.array(attackOptions), np.array(attackButtonsPos), [x, y] with x,y being Lockin pos
@@ -64,13 +64,14 @@ class ComputerVision:
 
 
     def getHealth(self, gFrame, lHealth, rHealth): #returns [leftHealth, rightHealth]
+            
             leftHealth = lHealth
             rightHealth = rHealth
-            y_MidHealthbar = self.window["top"] + math.ceil(self.scale_y * 78) # Roughly middle of healthbar
-            x_LeftHealthbarStart = self.window["left"] + math.ceil(self.scale_x * 230) # this includes some padding 
-            x_LeftHealthbarEnd = self.window["left"] + math.floor(self.scale_x * 880)
-            x_RightHealthbarStart = self.window["left"] + math.floor(self.scale_x * 1680) # note that right's heath bar goes from right to left
-            x_RightHealthbarEnd = self.window["left"] + math.ceil(self.scale_x * 1040)
+            y_MidHealthbar = self.window["top"] + 85 # Roughly middle of healthbar
+            x_LeftHealthbarStart = self.window["left"] + 225 # this includes some padding 
+            x_LeftHealthbarEnd = self.window["left"] + 885
+            x_RightHealthbarStart = self.window["left"] + 1695 # note that right's heath bar goes from right to left
+            x_RightHealthbarEnd = self.window["left"] + 1034
             for x in range(x_LeftHealthbarStart, x_LeftHealthbarEnd): #find first pixel of normal healthbar
                 if gFrame[y_MidHealthbar][x] == 204:
                     healthBar = 1-((x-x_LeftHealthbarStart)/(x_LeftHealthbarEnd-x_LeftHealthbarStart))# essentially if it was found 1/4 way through is would set healthBar to .75
@@ -84,6 +85,7 @@ class ComputerVision:
                     if (healthBar < (rightHealth - .025)): #Only update if health difference is larger than 2.5%
                         rightHealth = healthBar
                     break
+             
             return [leftHealth, rightHealth]
 
 
@@ -101,12 +103,12 @@ class ComputerVision:
         #     80, #7 Y_dif (Always Posistive Y distance between both players predictions)
         # ] #add off some way to indicate off the ground potentially? as that can be disadvantaguoes 
         
-        attackData = np.zeros[8] #Array of move data
+        attackData = np.zeros(8) #Array of move data
 
         raw_frame, gray_frame = self.capture.getRawAndGray()
 
         #damage is found by looking at healthbar 
-        healthState = self.getHealth()
+        healthState = self.getHealth(gray_frame, leftPlayerState[0], rightPlayerState[0])
         attackData[0] = leftPlayerState[0] - healthState[0]
         attackData[1] = rightPlayerState[0] - healthState[1]
 
@@ -136,7 +138,7 @@ class ComputerVision:
             X_dif = abs(self.rightDefaultPos[0] - self.leftDefaultPos[0])
             Y_dif = abs(self.rightDefaultPos[1] - self.leftDefaultPos[1])
         
-        if Y_dif < 25: # for small Y difs assume zero
+        if Y_dif < 45: # for small Y difs assume zero
             Y_dif = 0 
         if X_dif < 35: #This is true when only 1 prediction ghost found aka other is offscreen
             X_dif = 1000
@@ -195,17 +197,53 @@ class ComputerVision:
 
 
     def getCurrentPos(self, raw_frame, buffer): #Given raw_frame returns minXB, minYB, minXR, minYR
-        
         leftBlueCenter = [105, 0, 254, 255]
         rightRedCenter = [255, 0, 104, 255]
         leftBlueMask = np.all(raw_frame == leftBlueCenter, axis=-1)
         rightRedMask = np.all(raw_frame == rightRedCenter, axis=-1)
-        minXB, maxXB, minYB, maxYB = self.minMaxXY(leftBlueMask, buffer)
-        minXR, maxXR, minYR, maxYR = self.minMaxXY(rightRedMask, buffer)
-        minXB += 6 
-        minYB += 6
-        minXR += 6 
-        minYR += 6 
+        leftFound = False
+        rightFound = False
+
+        fallBackBuffer = [275, 30] #if can't locate center dot/particle this is used to try locating player shape
+        try:
+            minXB, maxXB, minYB, maxYB = self.minMaxXY(leftBlueMask, buffer)
+            minXB += 6 
+            minYB += 6
+            leftFound = True
+        except Exception as e:
+            try:
+                fallback_raw_frame = raw_frame[75:-75, :]
+                leftBlue = [255, 0, 0, 255]
+                fallbackLeftBlueMask = np.all(fallback_raw_frame == leftBlue, axis=-1)
+                minXB, maxXB, minYB, maxYB = self.minMaxXY(fallbackLeftBlueMask, fallBackBuffer)
+                minXB += 55
+                minYB += 60
+                leftFound = True
+            except Exception as e:
+                minXB = 925
+                minYB = 565
+                print("Failed to locate Left pos")
+        try:
+            minXR, maxXR, minYR, maxYR = self.minMaxXY(rightRedMask, buffer)
+            minXR += 6 
+            minYR += 6 
+            rightFound = True
+        except Exception as e:
+            try:
+                fallback_raw_frame = raw_frame[75:-75, :]
+                rightRed = [0, 0, 255, 255]
+                fallbackRightRedMask = np.all(fallback_raw_frame == rightRed, axis=-1)
+                minXR, maxXR, minYR, maxYR = self.minMaxXY(fallbackRightRedMask, fallBackBuffer)
+                minXR += 55 
+                minYR += 60 
+                rightFound = True
+            except Exception as e:
+                minXR = 1000
+                minYR = 565
+                print("Failed to locate right pos")
+        if not(leftFound or rightFound):
+            print("Unable to find pos of both player, Defaults used but likely did not capture screen or other error")
+        
         self.leftDefaultPos[0] = minXB
         self.leftDefaultPos[1] = minYB
         self.rightDefaultPos[0] = minXR

@@ -18,8 +18,8 @@ class PlayerController:
         self.scale_x = target_Window["width"] / 1920 #For example if window is 960x540 then scale_x = 0.5 and scale_y = 0.5
         self.scale_y = target_Window["height"] / 1080
 
-        self.leftPlayerState = [1, 0, 0]
-        self.rightPlayerState = [1, 0, 0]
+        self.leftPlayerState = [1, 925, 565]
+        self.rightPlayerState = [1, 1000, 565]
 
         self.leftAttackOptions = []
         self.leftAttackButtonsPos = []
@@ -49,18 +49,12 @@ class PlayerController:
         # pyautogui.click(lx, ly) #Click at coordinates
         # pyautogui.click(rx, ry) #Click at coordinates
         pyautogui.press('8') # toggle ghosts off/on
-        time.sleep(1)#Very short pause
-        pyautogui.click(1000, 50) #fix to make sure it focus's on game
-        time.sleep(1)#Very short pause
+        time.sleep(.25)#Very short pause
         raw_frame, gray_frame = self.capture.getRawAndGray()
-        time.sleep(2)
         pyautogui.press('8')
-        cv2.imshow('Image: ', raw_frame)
-        cv2.waitKey()
-        cv2.destroyAllWindows()
-        
+        time.sleep(.35)
         self.leftPlayerState[0], self.rightPlayerState[0] = self.vision.getHealth(gray_frame, self.leftPlayerState[0], self.rightPlayerState[0])
-        self.leftPlayerState[1], self.leftPlayerState[2], self.rightPlayerState[1], self.rightPlayerState[2] = self.vision.getCurrentPos(raw_frame[200:-200, 50:-50], [200, 50])
+        self.leftPlayerState[1], self.leftPlayerState[2], self.rightPlayerState[1], self.rightPlayerState[2] = self.vision.getCurrentPos(raw_frame[200:-200, 30:-30], [200, 30])
 
 
 

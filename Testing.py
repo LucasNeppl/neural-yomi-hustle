@@ -27,12 +27,13 @@ def running_loop():
             #main attack loop
             control.findButtons()
             control.findPlayersState()
-            print(control.leftPlayerState)
-            print(control.rightPlayerState)
+            # print(control.leftPlayerState)
+            # print(control.rightPlayerState)
             # scoreArray = control.gatherAttackScores
+            result = vision.getScoreOfAttack([1, 925, 565], [1, 1000, 565])
         except Exception as e:
             print(e)
-            image = capture.getRaw()
+            # image = capture.getRaw()
             # cv2.imshow('Image: ', image)
             # cv2.waitKey()
             # cv2.destroyAllWindows()
@@ -54,12 +55,10 @@ def testing_screenshot():
     sct = MSS()
     raw_frame = np.array(sct.grab(target_window)) #grab the screen. In format of R, G, B, A
     gray_frame = cv2.cvtColor(raw_frame, cv2.COLOR_BGR2GRAY) # converts to gray scale single value
-    cv2.imshow('GrayFrame: ', raw_frame)
-    while keyboard.is_pressed('q') == False: #run until q is pressed
-
-        if cv2.waitKey(25) & 0xFF == ord("q"):
-            cv2.destroyAllWindows()
-            break
+    cv2.imshow('GrayFrame: ', gray_frame)
+    cv2.waitKey()
+    cv2.destroyAllWindows() 
+    
 
 
 
@@ -122,10 +121,12 @@ def improved_ghost_filter():#if given full screen takes .16 seconds so crop imag
     rWGhost = [0, 149, 106, 255] 
     bLGhost = [106, 90, 105, 255] 
     rLGhost = [0, 96, 255, 255]
-    start = time.time()
+    start = time.perf_counter_ns()
     result = np.all(img == wGhost, axis=-1) | np.all(img == lGhost, axis=-1) | np.all(img == bWGhost, axis=-1) | np.all(img == rWGhost, axis=-1) | np.all(img == bLGhost, axis=-1) | np.all(img == rLGhost, axis=-1)
-    end = time.time()
-    print(f'Elapsed: {end - start:.2f} seconds')
+    end = time.perf_counter_ns()
+    ns_duration = end - start
+    print(f"perf_counter_ns: {ns_duration} ns")
+    print(f"Converted ns: {ns_duration / 1e9:.9f} sec")
 
     sum_lor = np.sum(result.astype(np.int32))
     print(f"sum_lor {sum_lor}")
@@ -163,6 +164,37 @@ def minMaxXY(a): #Given Bool Array a returns minX, maxX, minY, maxY
     print("Max1", maxYAxis)
     return minX, maxX, minY, maxY
 
+def oldGetCurrentPos(self, raw_frame, buffer): #Given raw_frame returns minXB, minYB, minXR, minYR
+    leftBlueCenter = [105, 0, 254, 255]
+    rightRedCenter = [255, 0, 104, 255]
+    leftBlueMask = np.all(raw_frame == leftBlueCenter, axis=-1)
+    rightRedMask = np.all(raw_frame == rightRedCenter, axis=-1)
+    leftFound = False
+    rightFound = False
+    try:
+        minXB, maxXB, minYB, maxYB = self.minMaxXY(leftBlueMask, buffer)
+        minXB += 6 
+        minYB += 6
+        leftFound = True
+    except Exception as e:
+        
+        pass # failed to find
+    try:
+        minXR, maxXR, minYR, maxYR = self.minMaxXY(rightRedMask, buffer)
+        minXR += 6 
+        minYR += 6 
+        rightFound = True
+    except Exception as e:
+        pass # failed to find
+    if not(leftFound or rightFound):
+        pass
+        # change this if using
+    
+    self.leftDefaultPos[0] = minXB
+    self.leftDefaultPos[1] = minYB
+    self.rightDefaultPos[0] = minXR
+    self.rightDefaultPos[1] = minYR
+    return minXB, minYB, minXR, minYR 
 
 if __name__ == "__main__":
     
