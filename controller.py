@@ -52,7 +52,7 @@ class PlayerController:
         time.sleep(.25)#Very short pause
         raw_frame, gray_frame = self.capture.getRawAndGray()
         pyautogui.press('8')
-        time.sleep(.35)
+        time.sleep(.25)
         self.leftPlayerState[0], self.rightPlayerState[0] = self.vision.getHealth(gray_frame, self.leftPlayerState[0], self.rightPlayerState[0])
         self.leftPlayerState[1], self.leftPlayerState[2], self.rightPlayerState[1], self.rightPlayerState[2] = self.vision.getCurrentPos(raw_frame[200:-200, 30:-30], [200, 30])
 
@@ -60,6 +60,7 @@ class PlayerController:
 
 
     def gatherAttackScores(self): #Iterates through attack Returns attackScore
+        intialLoop = True
         attackScore = []
         for i in range(len(self.leftAttackButtonsPos)):
             if keyboard.is_pressed('q'): #Break loop if q pressed
@@ -71,11 +72,24 @@ class PlayerController:
                     break
                 rx, ry = self.rightAttackButtonsPos[j] #Grab coordinates from array
                 print(f"Attack Button {i + 1}, {j + 1}: Left X={lx}, Y={ly}; Right X={rx}, Y={ry}")# for Testing
-                pyautogui.click(rx, ry)
+
+                if intialLoop:
+                    pyautogui.click(rx, ry)
+                    time.sleep(.2)
+                    raw_frame, gray_frame = self.capture.getRawAndGray()
+                    
+
                 
+                pyautogui.click(rx, ry)
+                start = time.perf_counter_ns()
+                waiting = True
+
+                end = time.perf_counter_ns()
+                ns_duration = (end - start)/ 1e9
+                raw_frame, gray_frame = self.capture.getRawAndGray()
                 time.sleep(.2) #normally set to .125 temporarily set higher for testing to ensure rendered frames
 
-                attackScore.append(self.vision.getScoreOfAttack(self.leftPlayerState, self.rightPlayerState))
+                attackScore.append(self.vision.getScoreOfAttack(self.leftPlayerState, self.rightPlayerState, raw_frame, gray_frame))
                 # 1/8 second delay so this renders 8 attacks per second. This get almost all attacks rendered (>=97.5%) (but i think it's possible for some to be too slow still)
                 # when adding screenshot grabbing could make run faster on some attacks and guarantee all attacks render but either way when you have max or close to max it is slow like 1:30 to 2 minutes
                 # could try to improve game performance to get maybe 10 per second but again this is kinda minor 

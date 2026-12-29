@@ -3,6 +3,7 @@ __pycache__/
 *.png
 *.jpg
 !images/*.jpg
+!images/*.png
 *.npy
 *.csv
 *.pt

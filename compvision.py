@@ -68,10 +68,10 @@ class ComputerVision:
             leftHealth = lHealth
             rightHealth = rHealth
             y_MidHealthbar = self.window["top"] + 85 # Roughly middle of healthbar
-            x_LeftHealthbarStart = self.window["left"] + 225 # this includes some padding 
-            x_LeftHealthbarEnd = self.window["left"] + 885
-            x_RightHealthbarStart = self.window["left"] + 1695 # note that right's heath bar goes from right to left
-            x_RightHealthbarEnd = self.window["left"] + 1034
+            x_LeftHealthbarStart = self.window["left"] + 223 # this includes some padding 
+            x_LeftHealthbarEnd = self.window["left"] + 886
+            x_RightHealthbarStart = self.window["left"] + 1696 # note that right's heath bar goes from right to left
+            x_RightHealthbarEnd = self.window["left"] + 1033
             for x in range(x_LeftHealthbarStart, x_LeftHealthbarEnd): #find first pixel of normal healthbar
                 if gFrame[y_MidHealthbar][x] == 204:
                     healthBar = 1-((x-x_LeftHealthbarStart)/(x_LeftHealthbarEnd-x_LeftHealthbarStart))# essentially if it was found 1/4 way through is would set healthBar to .75
@@ -90,7 +90,7 @@ class ComputerVision:
 
 
 
-    def getScoreOfAttack(self, leftPlayerState, rightPlayerState):#returns attackData as array[8] 
+    def getScoreOfAttack(self, leftPlayerState, rightPlayerState, raw_frame, gray_frame):#returns attackData as array[8] 
         # #any missing set to zero (common for *_damage or *_hit since ussually only one character will land attack)
         # moveDataFormat = [ #format follows top to bottom left to right when looking at screenshot
         #     0, #0 left_damage (as in damage left player took)
@@ -105,7 +105,6 @@ class ComputerVision:
         
         attackData = np.zeros(8) #Array of move data
 
-        raw_frame, gray_frame = self.capture.getRawAndGray()
 
         #damage is found by looking at healthbar 
         healthState = self.getHealth(gray_frame, leftPlayerState[0], rightPlayerState[0])
@@ -113,13 +112,13 @@ class ComputerVision:
         attackData[1] = rightPlayerState[0] - healthState[1]
 
         #ready and hit frame found via template matching text (passes in grayframe cropped to the area we want)
-        cropped_g_frame = gray_frame[270:291, 825:920]
+        cropped_g_frame = gray_frame[270:290, 825:920]
         attackData[2] = self.getTextOneWindow(cropped_g_frame) # left ready
-        cropped_g_frame = gray_frame[270:291, 1197:1250]
+        cropped_g_frame = gray_frame[270:290, 1178:1249]
         attackData[3] = self.getTextOneWindow(cropped_g_frame) # right ready
-        cropped_g_frame = gray_frame[300:321, 825:920]
+        cropped_g_frame = gray_frame[300:320, 765:810]
         attackData[4] = self.getTextOneWindow(cropped_g_frame) # left hit
-        cropped_g_frame = gray_frame[300:321, 1197:1250]
+        cropped_g_frame = gray_frame[300:320, 1178:1225]
         attackData[5] = self.getTextOneWindow(cropped_g_frame) # right hit
         
         attackData[6], attackData[7] = self.getGhostPos(raw_frame[200:-200, 10:-10], [200, 10])
@@ -138,7 +137,7 @@ class ComputerVision:
             X_dif = abs(self.rightDefaultPos[0] - self.leftDefaultPos[0])
             Y_dif = abs(self.rightDefaultPos[1] - self.leftDefaultPos[1])
         
-        if Y_dif < 45: # for small Y difs assume zero
+        if Y_dif < 60: # for small Y difs assume zero
             Y_dif = 0 
         if X_dif < 35: #This is true when only 1 prediction ghost found aka other is offscreen
             X_dif = 1000
@@ -149,28 +148,29 @@ class ComputerVision:
 
     def getTextOneWindow(self, target_Image): # returns result (number)
         # Uses CV2 template matching
-        # logic could be harder and slow down for trying to do custom scale so start with just one window logic
-
         #First scan for 'f' to where digits are located
         result = 0
-        threshold = 0.15
-        res = cv2.matchTemplate(target_Image, yomiTXT_f, cv2.TM_SQDIFF) #Scans for f
-        min_val, max_val, min_loc, max_loc = cv2.minMaxLoc(res) # get results from scane
-        if (min_val > threshold):
+        threshold = .8
+
+        res = cv2.matchTemplate(target_Image, yomiTXT_f, cv2.TM_CCOEFF_NORMED) #Scans for f
+        min_val, max_val, min_loc, max_loc = cv2.minMaxLoc(res) # get results from scan
+        if (max_val < threshold):
             return 0 #if no match return 0 
-        top_left_x = min_loc #If match is found save posistion 
-        w, h = target_Image.shape[::-1] #get shape/size
-        crop_Digit1 = target_Image[0:h, top_left_x-36:top_left_x-22] #Leave Y untouched and crop the 14 pixels wide number 
-        crop_Digit2 = target_Image[0:h, top_left_x-18:top_left_x-4] #Leave Y untouched and crop the 14 pixels wide number 
-        res1 = cv2.matchTemplate(yomiTXT_NUM, crop_Digit1, cv2.TM_SQDIFF) # Note here the template is our cropped image
-        res2 = cv2.matchTemplate(yomiTXT_NUM, crop_Digit2, cv2.TM_SQDIFF) # Note here the template is our cropped image
+        
+        top_left_x = max_loc[0] #If match is found save posistion 
+        crop_Digit1 = target_Image[:, top_left_x-36:top_left_x-21] #Leave Y untouched and crop the 14 pixels wide number 
+        crop_Digit2 = target_Image[:, top_left_x-18:top_left_x-3] #Leave Y untouched and crop the 14 pixels wide number 
+        res1 = cv2.matchTemplate(yomiTXT_NUM, crop_Digit1, cv2.TM_CCOEFF_NORMED) # Note here the template is our cropped image
+        res2 = cv2.matchTemplate(yomiTXT_NUM, crop_Digit2, cv2.TM_CCOEFF_NORMED) # Note here the template is our cropped image
         min_val1, max_val1, min_loc1, max_loc1 = cv2.minMaxLoc(res1)
         min_val2, max_val2, min_loc2, max_loc2 = cv2.minMaxLoc(res2)
-        if (min_val1 < threshold): #only runs when program is confident the number is 2 digits
-            top_left_x = min_loc1 #Saves posistion of where match is found 
+
+        if (max_val1 > threshold): #only runs when program is confident the number is 2 digits
+            top_left_x = max_loc1[0] #Saves posistion of where match is found 
             result += 10 * (top_left_x // 18) # converts from array posistion to number then 10* since it's ten's digit
-        top_left_x = min_loc2
+        top_left_x = max_loc2[0]
         result += (top_left_x // 18)
+
         return result
 
 

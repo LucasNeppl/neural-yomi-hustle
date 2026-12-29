@@ -25,8 +25,8 @@ def running_loop():
     while keyboard.is_pressed('q') == False: #run until q is pressed
         
         #main attack loop
-        control.findButtons
-        control.findPlayersState
+        control.findButtons()
+        control.findPlayersState()
         scoreArray = control.gatherAttackScores
 
         time.sleep(4) 

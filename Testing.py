@@ -21,16 +21,20 @@ def running_loop():
     control = PlayerController(target_Window, vision, capture, "left")
 
     time.sleep(4) #Pause to switch to correct Screen
-
+    control.findButtons()
+    control.findPlayersState()
+    # print(control.leftPlayerState)
+    # print(control.rightPlayerState)
+    # scoreArray = control.gatherAttackScores
     while keyboard.is_pressed('q') == False: #run until q is pressed
         try:
-            #main attack loop
-            control.findButtons()
-            control.findPlayersState()
-            # print(control.leftPlayerState)
-            # print(control.rightPlayerState)
-            # scoreArray = control.gatherAttackScores
+            start = time.perf_counter_ns()
             result = vision.getScoreOfAttack([1, 925, 565], [1, 1000, 565])
+            end = time.perf_counter_ns()
+            ns_duration = end - start
+            print(f"Converted ns: {ns_duration / 1e9:.9f} sec")
+            np.set_printoptions(precision=5, suppress=True)
+            print(result)
         except Exception as e:
             print(e)
             # image = capture.getRaw()
@@ -58,10 +62,78 @@ def testing_screenshot():
     cv2.imshow('GrayFrame: ', gray_frame)
     cv2.waitKey()
     cv2.destroyAllWindows() 
+
+def testingGetTextOneWindow(self, target_Image): # returns result (number)
+        # Uses CV2 template matching
+        #First scan for 'f' to where digits are located
+        start = time.perf_counter_ns()
+        result = 0
+        threshold = .8
+
+        # cv2.imshow("testingPreCheck", target_Image)
+        # cv2.waitKey()
+        # cv2.destroyAllWindows()
+
+        res = cv2.matchTemplate(target_Image, yomiTXT_f, cv2.TM_CCOEFF_NORMED) #Scans for f
+        min_val, max_val, min_loc, max_loc = cv2.minMaxLoc(res) # get results from scan
+        print(max_val)
+        print(max_loc)
+
+        
+        if (max_val < threshold):
+            return 0 #if no match return 0 
+        top_left_x = max_loc[0] #If match is found save posistion 
+        crop_Digit1 = target_Image[:, top_left_x-36:top_left_x-21] #Leave Y untouched and crop the 14 pixels wide number 
+        crop_Digit2 = target_Image[:, top_left_x-18:top_left_x-3] #Leave Y untouched and crop the 14 pixels wide number 
+        res1 = cv2.matchTemplate(yomiTXT_NUM, crop_Digit1, cv2.TM_CCOEFF_NORMED) # Note here the template is our cropped image
+        res2 = cv2.matchTemplate(yomiTXT_NUM, crop_Digit2, cv2.TM_CCOEFF_NORMED) # Note here the template is our cropped image
+        min_val1, max_val1, min_loc1, max_loc1 = cv2.minMaxLoc(res1)
+        min_val2, max_val2, min_loc2, max_loc2 = cv2.minMaxLoc(res2)
+
+        # cv2.imshow("testing", crop_Digit1)
+        # cv2.waitKey()
+        # cv2.destroyAllWindows()
+        # cv2.imshow("testing", crop_Digit2)
+        # cv2.waitKey()
+        # cv2.destroyAllWindows()
+        print(max_val1)
+        print(max_loc1)
+        print(max_loc2)
+        print(np.shape(crop_Digit1))
+        print(np.shape(crop_Digit2))
+
+        if (max_val1 > threshold): #only runs when program is confident the number is 2 digits
+            top_left_x = max_loc1[0] #Saves posistion of where match is found 
+            result += 10 * (top_left_x // 18) # converts from array posistion to number then 10* since it's ten's digit
+        top_left_x = max_loc2[0]
+        result += (top_left_x // 18)
+
+        end = time.perf_counter_ns()
+        ns_duration = end - start
+        print(f"Converted ns: {ns_duration / 1e9:.9f} sec")
+        return result    
+
+def test_templateMatching(target_Image):
+    pass
+    # result = 1
+    # threshold = 0.15
+    # res = cv2.matchTemplate(target_Image, yomiTXT_f, cv2.TM_SQDIFF) #Scans for f
+    # min_val, max_val, min_loc, max_loc = cv2.minMaxLoc(res) # get results from scane
+    # if (min_val > threshold):
+    #     return 0 #if no match return 0 
+
+def showImg(img):
+    cv2.imshow("testing", img)
+    cv2.waitKey()
+    cv2.destroyAllWindows()
+
+def timeCode():
+    start = time.perf_counter_ns()
+
+    end = time.perf_counter_ns()
+    ns_duration = end - start
+    print(f"Converted ns: {ns_duration / 1e9:.9f} sec")
     
-
-
-
 def test_ghost_filter():# ran in a Insanely fast 17.1 seconds just 100x slower than improved so stick to improved.(also this probably suggests method found is actually pretty good)
     #Use filter and have hsv range and do this for normal and both potential overlay's to get 1/0 mask then bitwise or the matrixs to get final matrix which just needs to be processed to find actual pos and center (:
     target_Window = {"top": 0, "left": 0, "width": 1920, "height": 1080}
@@ -125,7 +197,6 @@ def improved_ghost_filter():#if given full screen takes .16 seconds so crop imag
     result = np.all(img == wGhost, axis=-1) | np.all(img == lGhost, axis=-1) | np.all(img == bWGhost, axis=-1) | np.all(img == rWGhost, axis=-1) | np.all(img == bLGhost, axis=-1) | np.all(img == rLGhost, axis=-1)
     end = time.perf_counter_ns()
     ns_duration = end - start
-    print(f"perf_counter_ns: {ns_duration} ns")
     print(f"Converted ns: {ns_duration / 1e9:.9f} sec")
 
     sum_lor = np.sum(result.astype(np.int32))
@@ -133,16 +204,15 @@ def improved_ghost_filter():#if given full screen takes .16 seconds so crop imag
 
 
 
-    # y_img, x_img, RGBA = np.shape(img)
-    # masked_img = np.zeros(shape=(y_img, x_img, RGBA))
-    # for x in range(0, x_img):
-    #     for y in range(0, y_img):
-    #         if result[y][x]:
-    #             masked_img[y][x] = [255, 255, 255, 255]
-    # print(img[575][1075])            
-    # cv2.imshow('final masked', masked_img)
-    # cv2.waitKey()
-    # cv2.destroyAllWindows()
+    y_img, x_img, RGBA = np.shape(img)
+    masked_img = np.zeros(shape=(y_img, x_img, RGBA))
+    for x in range(0, x_img):
+        for y in range(0, y_img):
+            if result[y][x]:
+                masked_img[y][x] = [255, 255, 255, 255]           
+    cv2.imshow('final masked', masked_img)
+    cv2.waitKey()
+    cv2.destroyAllWindows()
     
     # cv2.imshow('m', img)
     # cv2.waitKey()
