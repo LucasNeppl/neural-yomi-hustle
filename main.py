@@ -27,9 +27,11 @@ def running_loop():
         #main attack loop
         control.findButtons()
         control.findPlayersState()
-        scoreArray = control.gatherAttackScores
-
-        time.sleep(4) 
+        start = time.perf_counter_ns()
+        scoreArray = control.gatherAttackScores()
+        ns_duration = (time.perf_counter_ns() - start) / 1e9
+        print(f"Converted ns: {ns_duration:.9f} sec")
+        print(np.shape(scoreArray))
 
 
           

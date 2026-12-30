@@ -12,7 +12,7 @@ class WindowCapture:
         self.scale_x = target_Window["width"] / 1920 #For example if window is 960x540 then scale_x = 0.5 and scale_y = 0.5
         self.scale_y = target_Window["height"] / 1080
         self.sct = MSS()
-        
+        self.readyPixelRegion = {"top": 5, "left": 1915, "width": 1, "height": 1}
 
 
     def getGray(self): #Format raw_frame[y][x][0]
@@ -35,5 +35,6 @@ class WindowCapture:
     def getWindow(self): #returns window
         return self.window
 
-    
+    def getReadyPixel(self):
+        return np.array(self.sct.grab(self.readyPixelRegion))[0][0]
     

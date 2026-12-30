@@ -29,12 +29,22 @@ def running_loop():
     while keyboard.is_pressed('q') == False: #run until q is pressed
         try:
             start = time.perf_counter_ns()
-            result = vision.getScoreOfAttack([1, 925, 565], [1, 1000, 565])
+            pixel = capture.getReadyPixel()
+            ns_duration = time.perf_counter_ns() - start
+            print(f"Time pixel: {ns_duration / 1e9:.9f} sec")
+            start = time.perf_counter_ns()
+            pixel = capture.getReadyPixel()
+            ns_duration = time.perf_counter_ns() - start
+            print(f"Time pixel: {ns_duration / 1e9:.9f} sec")
+            start = time.perf_counter_ns()
+            attackScores = testingGatherLoop(control.leftAttackButtonsPos, control.rightAttackButtonsPos, control.leftPlayerState, control.rightPlayerState, capture, vision)
             end = time.perf_counter_ns()
             ns_duration = end - start
-            print(f"Converted ns: {ns_duration / 1e9:.9f} sec")
-            np.set_printoptions(precision=5, suppress=True)
-            print(result)
+            print(f"Loop Time: {ns_duration / 1e9:.9f} sec")
+            np.set_printoptions(precision=4, suppress=True)
+            print(attackScores)
+            print(np.shape(attackScores))
+            
         except Exception as e:
             print(e)
             # image = capture.getRaw()
@@ -43,9 +53,71 @@ def running_loop():
             # cv2.destroyAllWindows()
 
 
-        while keyboard.is_pressed('1') == False:
+        while keyboard.is_pressed('1') == False and keyboard.is_pressed('q') == False:
             time.sleep(.1)
 
+def testingGatherLoop(leftAttackButtonsPos, rightAttackButtonsPos, leftPlayerState, rightPlayerState, capture, vision):
+    attackScore = []
+    totalTime = 0 
+    wait = False
+    forcedToWait = 0
+    for i in range(len(leftAttackButtonsPos)):
+        if keyboard.is_pressed('q'): #Break loop if q pressed
+            break
+        lx, ly = leftAttackButtonsPos[i] #Grab coordinates from array
+        pyautogui.click(lx, ly) #Click at coordinates
+        time.sleep(.2)# to ensure no weird behavior from clicking too fast
+
+        lastPixel = capture.getReadyPixel()
+        rx, ry = rightAttackButtonsPos[0]
+        pyautogui.click(rx, ry)
+
+        for j in range(1, len(rightAttackButtonsPos)):
+            rx, ry = rightAttackButtonsPos[j] #Grab coordinates from array
+            # print(f"Attack Button {i + 1}, {j + 1}: Left X={lx}, Y={ly}; Right X={rx}, Y={ry}")# for Testing            
+            start = time.perf_counter_ns()
+            while (True):
+                pixel = capture.getReadyPixel()
+                if not(np.array_equal(pixel, lastPixel) | np.array_equal(pixel, [15, 12, 11, 255])):
+                    lastPixel = pixel
+                    break
+                if not(wait):
+                    forcedToWait += 1
+                    wait = True
+                if (time.perf_counter_ns() - start) / 1e9 > .25:
+                    print("Took too long")
+                    lastPixel = pixel
+                    break
+                time.sleep(.001)
+
+            totalTime += (time.perf_counter_ns() - start) / 1e9
+            wait = False
+            
+            raw_frame, gray_frame = capture.getRawAndGray()
+            pyautogui.click(rx, ry)
+            attackScore.append(vision.getScoreOfAttack(leftPlayerState, rightPlayerState, raw_frame, gray_frame))
+            
+        while (True):
+                pixel = capture.getReadyPixel()
+                if not(np.array_equal(pixel, lastPixel) | np.array_equal(pixel, [15, 12, 11, 255])):
+                    lastPixel = pixel
+                    break
+                time.sleep(.001)
+        raw_frame, gray_frame = capture.getRawAndGray()
+        attackScore.append(vision.getScoreOfAttack(leftPlayerState, rightPlayerState, raw_frame, gray_frame))
+    print("time spent waiting on game", totalTime)
+    print(forcedToWait)
+    return np.array(attackScore)
+
+# def waitTillRendered(vision, lastPixel):
+#     background = [15, 12, 11, 255]
+#     while (True):
+#         pixel = capture.getReadyPixel()
+#         if (np.array_equal(pixel, lastPixel) | np.array_equal(pixel, background)){
+#             lastPixel = pixel
+#             break
+#         }
+#         time.sleep(.001)
 
 
 def testing_screenshot():
@@ -64,6 +136,9 @@ def testing_screenshot():
     cv2.destroyAllWindows() 
 
 def testingGetTextOneWindow(self, target_Image): # returns result (number)
+        yomiTXT_f = "dummyval"
+        yomiTXT_NUM = "dummyval"
+        
         # Uses CV2 template matching
         #First scan for 'f' to where digits are located
         start = time.perf_counter_ns()
@@ -130,9 +205,8 @@ def showImg(img):
 def timeCode():
     start = time.perf_counter_ns()
 
-    end = time.perf_counter_ns()
-    ns_duration = end - start
-    print(f"Converted ns: {ns_duration / 1e9:.9f} sec")
+    ns_duration = (time.perf_counter_ns() - start) / 1e9
+    print(f"Converted ns: {ns_duration:.9f} sec")
     
 def test_ghost_filter():# ran in a Insanely fast 17.1 seconds just 100x slower than improved so stick to improved.(also this probably suggests method found is actually pretty good)
     #Use filter and have hsv range and do this for normal and both potential overlay's to get 1/0 mask then bitwise or the matrixs to get final matrix which just needs to be processed to find actual pos and center (:

@@ -60,39 +60,41 @@ class PlayerController:
 
 
     def gatherAttackScores(self): #Iterates through attack Returns attackScore
-        intialLoop = True
         attackScore = []
         for i in range(len(self.leftAttackButtonsPos)):
             if keyboard.is_pressed('q'): #Break loop if q pressed
                 break
             lx, ly = self.leftAttackButtonsPos[i] #Grab coordinates from array
             pyautogui.click(lx, ly) #Click at coordinates
-            for j in range(len(self.rightAttackButtonsPos)):
-                if keyboard.is_pressed('q'): #Break loop if q pressed
-                    break
+            time.sleep(.2)# to ensure no weird behavior from clicking too fast
+
+            lastPixel = self.capture.getReadyPixel()
+            rx, ry = self.rightAttackButtonsPos[0]
+            pyautogui.click(rx, ry)
+
+            for j in range(1, len(self.rightAttackButtonsPos)):
                 rx, ry = self.rightAttackButtonsPos[j] #Grab coordinates from array
-                print(f"Attack Button {i + 1}, {j + 1}: Left X={lx}, Y={ly}; Right X={rx}, Y={ry}")# for Testing
-
-                if intialLoop:
-                    pyautogui.click(rx, ry)
-                    time.sleep(.2)
-                    raw_frame, gray_frame = self.capture.getRawAndGray()
-                    
-
-                
-                pyautogui.click(rx, ry)
                 start = time.perf_counter_ns()
-                waiting = True
 
-                end = time.perf_counter_ns()
-                ns_duration = (end - start)/ 1e9
+                lastPixel = self.waitTillRendered(lastPixel)
+
                 raw_frame, gray_frame = self.capture.getRawAndGray()
-                time.sleep(.2) #normally set to .125 temporarily set higher for testing to ensure rendered frames
-
+                pyautogui.click(rx, ry)
                 attackScore.append(self.vision.getScoreOfAttack(self.leftPlayerState, self.rightPlayerState, raw_frame, gray_frame))
-                # 1/8 second delay so this renders 8 attacks per second. This get almost all attacks rendered (>=97.5%) (but i think it's possible for some to be too slow still)
-                # when adding screenshot grabbing could make run faster on some attacks and guarantee all attacks render but either way when you have max or close to max it is slow like 1:30 to 2 minutes
-                # could try to improve game performance to get maybe 10 per second but again this is kinda minor 
-                # but those chnages and other could add up so idk but im really running into the fabled n^2 boogy man
+                
+            lastPixel = self.waitTillRendered(lastPixel)
+
+            raw_frame, gray_frame = self.capture.getRawAndGray()
+            attackScore.append(self.vision.getScoreOfAttack(self.leftPlayerState, self.rightPlayerState, raw_frame, gray_frame))
 
         return np.array(attackScore)
+
+    def waitTillRendered(self, lastPixel):
+        start = time.perf_counter_ns()
+        while (True):
+            pixel = self.capture.getReadyPixel()
+            if not(np.array_equal(pixel, lastPixel) | np.array_equal(pixel, [15, 12, 11, 255])):
+                return pixel
+            if (time.perf_counter_ns() - start) / 1e9 > .25:
+                print("Took over .25 Seconds to update. Should happen less than 1 in 1000 times")
+                return pixel

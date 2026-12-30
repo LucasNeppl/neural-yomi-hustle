@@ -53,6 +53,8 @@ class ComputerVision:
         #finally add hold button option
         x = math.ceil(currentgroupx + self.btnPadding)
         y = math.ceil(start_y + self.btnPadding)
+        if side == "right":#correction for right side due to weird posistioning
+            x += 30
         attackButtonsPos.append([x,y])
         attackOptions.append(1)
 
