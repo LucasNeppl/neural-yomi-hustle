@@ -60,34 +60,61 @@ class PlayerController:
 
 
     def gatherAttackScores(self): #Iterates through attack Returns attackScore
-        attackScore = []
-        for i in range(len(self.leftAttackButtonsPos)):
-            if keyboard.is_pressed('q'): #Break loop if q pressed
-                break
-            lx, ly = self.leftAttackButtonsPos[i] #Grab coordinates from array
-            pyautogui.click(lx, ly) #Click at coordinates
-            time.sleep(.2)# to ensure no weird behavior from clicking too fast
+        try:
+            attackScore = []
+            for i in range(len(self.leftAttackButtonsPos)):
+                if keyboard.is_pressed('q'): #Break loop if q pressed
+                    break
+                lx, ly = self.leftAttackButtonsPos[i] #Grab coordinates from array
+                pyautogui.click(lx, ly) #Click at coordinates
+                time.sleep(.2)# to ensure no weird behavior from clicking too fast
 
-            lastPixel = self.capture.getReadyPixel()
-            rx, ry = self.rightAttackButtonsPos[0]
-            pyautogui.click(rx, ry)
+                lastPixel = self.capture.getReadyPixel()
+                rx, ry = self.rightAttackButtonsPos[0]
+                pyautogui.click(rx, ry)
 
-            for j in range(1, len(self.rightAttackButtonsPos)):
-                rx, ry = self.rightAttackButtonsPos[j] #Grab coordinates from array
-                start = time.perf_counter_ns()
+                for j in range(1, len(self.rightAttackButtonsPos)):
+                    rx, ry = self.rightAttackButtonsPos[j] #Grab coordinates from array
+                    start = time.perf_counter_ns()
 
+                    lastPixel = self.waitTillRendered(lastPixel)
+
+                    raw_frame, gray_frame = self.capture.getRawAndGray()
+                    pyautogui.click(rx, ry)
+                    attackScore.append(self.vision.getScoreOfAttack(self.leftPlayerState, self.rightPlayerState, raw_frame, gray_frame))
+                    
                 lastPixel = self.waitTillRendered(lastPixel)
 
                 raw_frame, gray_frame = self.capture.getRawAndGray()
-                pyautogui.click(rx, ry)
                 attackScore.append(self.vision.getScoreOfAttack(self.leftPlayerState, self.rightPlayerState, raw_frame, gray_frame))
-                
-            lastPixel = self.waitTillRendered(lastPixel)
+            
+            npAttackScores = np.array(attackScore)
+            self.checkData(np.array(npAttackScores), max(i, j))
+            return npAttackScores
+        except Exception as E:
+            print(E)
+            print("Failed to GatherScore Press 0 to retry or q stop excuting")
+            while keyboard.is_pressed('q') == False and keyboard.is_pressed('0') == False:
+                time.sleep(.01)
 
-            raw_frame, gray_frame = self.capture.getRawAndGray()
-            attackScore.append(self.vision.getScoreOfAttack(self.leftPlayerState, self.rightPlayerState, raw_frame, gray_frame))
-
-        return np.array(attackScore)
+            if keyboard.is_pressed('0'):
+                return self.gatherAttackScores()
+            else:
+                raise Exception("Failed to GatherScore: Chose to quit")    
+            
+            
+    def checkData(self, attackScore, likelyDupes):
+        values, counts = np.unique(attackScore, axis=0, return_counts=True)
+        uniqueMoves = counts.size + (likelyDupes*2)
+        if uniqueMoves > (attackScore.shape[0] * .6): #if more than 60% percent unique values date is valid  else Raise Exception (Mirror Matchups and intrupting oppenents move are what causes most of these)
+            print("Valid Data")
+        else:
+            print(uniqueMoves)
+            print(counts.size)
+            print(attackScore.shape[0] * .85)
+            print(counts)
+            raise Exception("Invalid Data")
+        
 
     def waitTillRendered(self, lastPixel):
         start = time.perf_counter_ns()
@@ -96,5 +123,5 @@ class PlayerController:
             if not(np.array_equal(pixel, lastPixel) | np.array_equal(pixel, [15, 12, 11, 255])):
                 return pixel
             if (time.perf_counter_ns() - start) / 1e9 > .25:
-                print("Took over .25 Seconds to update. Should happen less than 1 in 1000 times")
+                print("Took over .25 Seconds to update. Should happen ~1 in 1000 times")
                 return pixel
