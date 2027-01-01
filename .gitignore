@@ -4,6 +4,8 @@ __pycache__/
 *.jpg
 !images/*.jpg
 !images/*.png
+data/
 *.npy
+*.npz
 *.csv
 *.pt

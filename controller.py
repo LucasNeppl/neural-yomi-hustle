@@ -35,6 +35,8 @@ class PlayerController:
         grayFrame = self.capture.getGray()
         self.leftAttackOptions, self.leftAttackButtonsPos, self.lockInLeft = self.vision.findButtons("left", grayFrame)
         self.rightAttackOptions, self.rightAttackButtonsPos, self.lockInRight = self.vision.findButtons("right", grayFrame)
+        if 4 > (len(self.leftAttackButtonsPos)+len(self.rightAttackButtonsPos)):
+            raise Exception("Less than 4 move options")
 
 
 
@@ -60,6 +62,8 @@ class PlayerController:
 
 
     def gatherAttackScores(self): #Iterates through attack Returns attackScore
+        global potentialErrors
+        potentialErrors = 0
         try:
             attackScore = []
             for i in range(len(self.leftAttackButtonsPos)):
@@ -87,10 +91,13 @@ class PlayerController:
 
                 raw_frame, gray_frame = self.capture.getRawAndGray()
                 attackScore.append(self.vision.getScoreOfAttack(self.leftPlayerState, self.rightPlayerState, raw_frame, gray_frame))
-            
+
+            lAttacks = len(self.leftAttackButtonsPos)
+            rAttacks = len(self.rightAttackButtonsPos)
             npAttackScores = np.array(attackScore)
-            self.checkData(np.array(npAttackScores), max(i, j))
-            return npAttackScores
+            self.checkData(np.array(npAttackScores), max(lAttacks, rAttacks))
+            LbyRAttackScores = npAttackScores.reshape(lAttacks, rAttacks, 8)
+            return LbyRAttackScores
         except Exception as E:
             print(E)
             print("Failed to GatherScore Press 0 to retry or q stop excuting")
@@ -106,12 +113,12 @@ class PlayerController:
     def checkData(self, attackScore, likelyDupes):
         values, counts = np.unique(attackScore, axis=0, return_counts=True)
         uniqueMoves = counts.size + (likelyDupes*2)
-        if uniqueMoves > (attackScore.shape[0] * .6): #if more than 60% percent unique values date is valid  else Raise Exception (Mirror Matchups and intrupting oppenents move are what causes most of these)
+        if uniqueMoves > (attackScore.shape[0] * .5): #if more than 50% percent unique values date is valid  else Raise Exception (Mirror Matchups and intrupting oppenents move are what causes most of these)
             print("Valid Data")
         else:
             print(uniqueMoves)
             print(counts.size)
-            print(attackScore.shape[0] * .85)
+            print(attackScore.shape[0] * .5)
             print(counts)
             raise Exception("Invalid Data")
         
@@ -123,5 +130,22 @@ class PlayerController:
             if not(np.array_equal(pixel, lastPixel) | np.array_equal(pixel, [15, 12, 11, 255])):
                 return pixel
             if (time.perf_counter_ns() - start) / 1e9 > .25:
-                print("Took over .25 Seconds to update. Should happen ~1 in 1000 times")
+                global potentialErrors
+                potentialErrors += 1
+                print("Took over .25 Seconds to update. Should happen less than 1 in 100 times")
+                if potentialErrors >= 10:
+                    raise Exception("10 slow or failed renders while executing")
                 return pixel
+
+    def randMove(self):
+        lx, ly = self.leftAttackButtonsPos [np.random.randint(0, len(self.leftAttackButtonsPos))]
+        pyautogui.click(lx, ly)
+        rx, ry = self.rightAttackButtonsPos[np.random.randint(0, len(self.rightAttackButtonsPos))]
+        pyautogui.click(rx, ry)
+
+        lx, ly = self.lockInLeft 
+        pyautogui.click(lx, ly)
+        rx, ry = self.lockInRight 
+        pyautogui.click(rx, ry)
+        time.sleep(4)
+  

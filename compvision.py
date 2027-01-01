@@ -51,10 +51,11 @@ class ComputerVision:
             currentgroupx += nextGroupXDist #move to the next group of buttons
 
         #finally add hold button option
-        x = math.ceil(currentgroupx + self.btnPadding)
-        y = math.ceil(start_y + self.btnPadding)
-        if side == "right":#correction for right side due to weird posistioning
-            x += 30
+        y = 900
+        if side == "left":#correction for right side due to weird posistioning
+            x = 900
+        elif side == "right":#correction for right side due to weird posistioning
+            x = 1075
         attackButtonsPos.append([x,y])
         attackOptions.append(1)
 
@@ -93,17 +94,17 @@ class ComputerVision:
 
 
     def getScoreOfAttack(self, leftPlayerState, rightPlayerState, raw_frame, gray_frame):#returns attackData as array[8] 
-        # #any missing set to zero (common for *_damage or *_hit since ussually only one character will land attack)
+        # #any missing set to zero (common for *_damage or *_hit since usually only one character will land attack)
         # moveDataFormat = [ #format follows top to bottom left to right when looking at screenshot
         #     0, #0 left_damage (as in damage left player took)
-        #     200, #1 right_damage
+        #     .08, #1 right_damage
         #     13, #2 left_ready
         #     40, #3 right_ready
         #     7, #4 left_hit
         #     0, #5 right_hit
         #     200, #6 X_dif (Always Posistive X distance between both players predictions)
         #     80, #7 Y_dif (Always Posistive Y distance between both players predictions)
-        # ] #add off some way to indicate off the ground potentially? as that can be disadvantaguoes 
+        # ]
         
         attackData = np.zeros(8) #Array of move data
 
